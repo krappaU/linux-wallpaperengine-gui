@@ -5,6 +5,7 @@
 	"sectionEngine": "[NYT_ZH] General",
 	"sectionAudio": "音频",
 	"sectionInteraction": "交互",
+	"sectionGpuMemory": "[NYT_ZH] GPU Memory",
 	"sectionAdvanced": "高级",
 	"sectionExecutable": "可执行文件",
 	"sectionAbout": "关于",
@@ -99,6 +100,12 @@
 		"disableMouseDesc": "忽略鼠标移动和点击。",
 		"disableParallax": "禁用视差",
 		"disableParallaxDesc": "关闭鼠标跟随视差效果。"
+	},
+	"gpuMemory": {
+		"pauseEnabled": "[NYT_ZH] Pause on High GPU Memory",
+		"pauseEnabledDesc": "[NYT_ZH] While GPU memory (VRAM) use is high, replace the wallpapers with a still image of them and stop the wallpaper engine to free its memory. They start again automatically once there is room.",
+		"threshold": "[NYT_ZH] GPU Memory Threshold",
+		"thresholdDesc": "[NYT_ZH] VRAM use, in percent, at which wallpapers are paused. They resume after use stays 10 points below it for 10 seconds."
 	},
 	"advanced": {
 		"useNativeWayland": "使用原生 Wayland",

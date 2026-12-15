@@ -52,6 +52,8 @@ export type AppConfig = {
 	globalWallpaper?: string | null;
 	fullscreenPauseOnlyActive?: boolean;
 	fullscreenPauseIgnoreAppIds?: string[];
+	gpuMemoryPauseEnabled?: boolean;
+	gpuMemoryPauseThreshold?: number;
 	screenshot?: string;
 	screenshotDelay?: number;
 	wallpaperEngineDir?: string;

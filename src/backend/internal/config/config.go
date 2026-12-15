@@ -38,30 +38,32 @@ func init() {
 // so unmarshalling into one config never mutates another.
 func NewDefaultConfig() AppConfig {
 	return AppConfig{
-		FPS:                    60,
-		Silence:                false,
-		CustomArgs:             "",
-		CustomArgsEnabled:      false,
-		Volume:                 newFloat(100),
-		NoAutomute:             false,
-		NoAudioProcessing:      false,
-		Scaling:                "default",
-		Clamping:               "clamp",
-		Layer:                  "bottom",
-		ScreenshotDelay:        5,
-		Properties:             make(map[string]string),
-		WallpaperProperties:    make(map[string]map[string]string),
-		Playlist:               "",
-		Autostart:              false,
-		DynamicUiTheme:         true,
-		DynamicSidebarTheme:    true,
-		TransparentUi:          true,
-		UiTransparency:         90,
-		EnableScrollMask:       true,
-		DoubleClickApply:       false,
-		HookEnabled:            false,
-		HideTrayLabel:          false,
-		WallpaperChangeCommand: "",
+		FPS:                     60,
+		Silence:                 false,
+		CustomArgs:              "",
+		CustomArgsEnabled:       false,
+		Volume:                  newFloat(100),
+		NoAutomute:              false,
+		NoAudioProcessing:       false,
+		Scaling:                 "default",
+		Clamping:                "clamp",
+		Layer:                   "bottom",
+		ScreenshotDelay:         5,
+		Properties:              make(map[string]string),
+		WallpaperProperties:     make(map[string]map[string]string),
+		Playlist:                "",
+		Autostart:               false,
+		DynamicUiTheme:          true,
+		DynamicSidebarTheme:     true,
+		TransparentUi:           true,
+		UiTransparency:          90,
+		EnableScrollMask:        true,
+		DoubleClickApply:        false,
+		GpuMemoryPauseEnabled:   newBool(false),
+		GpuMemoryPauseThreshold: 80,
+		HookEnabled:             false,
+		HideTrayLabel:           false,
+		WallpaperChangeCommand:  "",
 		SteamPaths: []string{
 			".local/share/Steam",
 			".var/app/com.valvesoftware.Steam/.local/share/Steam",
@@ -170,6 +172,10 @@ func clearCorruptConfigPrompt() {
 
 func newFloat(f float64) *float64 {
 	return &f
+}
+
+func newBool(b bool) *bool {
+	return &b
 }
 
 func resolvePath(p string) string {

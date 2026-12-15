@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -162,4 +164,64 @@ func TestUpstreamRestartKillsAndReplacesOwner(t *testing.T) {
 	waitFor(t, 2*time.Second, func() bool {
 		return syscall.Kill(owner.cmd.Process.Pid, 0) != nil
 	})
+}
+
+func processState(t *testing.T, pid int) byte {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
+	if err != nil {
+		return 0
+	}
+	// Format: pid (comm) state ...; comm may contain spaces, so split after ')'.
+	fields := strings.Fields(string(data[strings.LastIndexByte(string(data), ')')+1:]))
+	return fields[0][0]
+}
+
+func waitForState(t *testing.T, pid int, want func(byte) bool) byte {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	state := processState(t, pid)
+	for !want(state) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+		state = processState(t, pid)
+	}
+	return state
+}
+
+func TestFreezeThawAndTerminateWhileFrozen(t *testing.T) {
+	script := writeTestScript(t, "exec sleep 30")
+	manager := NewManager()
+	manager.UpdateWallpapers(desiredWallpaper("DP-1", script, "fake DP-1"))
+
+	manager.mutex.Lock()
+	active := manager.activeWallpapers["DP-1"]
+	manager.mutex.Unlock()
+	if active == nil {
+		t.Fatal("wallpaper was not started")
+	}
+	pid := active.Cmd.Process.Pid
+
+	if frozen := manager.FreezeAll(); frozen != 1 {
+		t.Fatalf("FreezeAll froze %d engines, want 1", frozen)
+	}
+	if state := waitForState(t, pid, func(state byte) bool { return state == 'T' }); state != 'T' {
+		t.Fatalf("engine state after freeze = %q, want 'T'", state)
+	}
+
+	if thawed := manager.ThawAll(); thawed != 1 {
+		t.Fatalf("ThawAll continued %d engines, want 1", thawed)
+	}
+	if state := waitForState(t, pid, func(state byte) bool { return state != 'T' }); state == 'T' {
+		t.Fatal("engine still stopped after thaw")
+	}
+
+	// A frozen engine must still exit when killed (SIGTERM alone would wait).
+	manager.FreezeAll()
+	waitForState(t, pid, func(state byte) bool { return state == 'T' })
+	manager.mutex.Lock()
+	manager.killWallpaperInternal("DP-1")
+	manager.mutex.Unlock()
+	if state := waitForState(t, pid, func(state byte) bool { return state == 0 || state == 'Z' }); state != 0 && state != 'Z' {
+		t.Fatalf("frozen engine did not exit after kill, state %q", state)
+	}
 }

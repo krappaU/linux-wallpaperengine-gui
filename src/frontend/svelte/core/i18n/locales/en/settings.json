@@ -5,6 +5,7 @@
 	"sectionEngine": "General",
 	"sectionAudio": "Audio",
 	"sectionInteraction": "Interaction",
+	"sectionGpuMemory": "GPU Memory",
 	"sectionAdvanced": "Advanced",
 	"sectionExecutable": "Executable",
 	"sectionAbout": "About",
@@ -99,6 +100,12 @@
 		"disableMouseDesc": "Ignore mouse movement and clicks.",
 		"disableParallax": "Disable Parallax",
 		"disableParallaxDesc": "Turn off mouse-following parallax effects."
+	},
+	"gpuMemory": {
+		"pauseEnabled": "Pause on High GPU Memory",
+		"pauseEnabledDesc": "While GPU memory (VRAM) use is high, replace the wallpapers with a still image of them and stop the wallpaper engine to free its memory. They start again automatically once there is room.",
+		"threshold": "GPU Memory Threshold",
+		"thresholdDesc": "VRAM use, in percent, at which wallpapers are paused. They resume after use stays 10 points below it for 10 seconds."
 	},
 	"advanced": {
 		"useNativeWayland": "Use Native Wayland",

@@ -32,6 +32,8 @@ export interface SettingsState {
 	binaryLocation: string;
 	fullscreenPauseOnlyActive: boolean;
 	fullscreenPauseIgnoreAppIds: string[];
+	gpuMemoryPauseEnabled: boolean;
+	gpuMemoryPauseThreshold: number;
 	screenshot: string;
 	screenshotDelay: number;
 	wallpaperEngineDir: string;
@@ -81,6 +83,8 @@ const configFieldMap: Record<string, string> = {
 	binaryLocation: "customExecutableLocation",
 	fullscreenPauseOnlyActive: "fullscreenPauseOnlyActive",
 	fullscreenPauseIgnoreAppIds: "fullscreenPauseIgnoreAppIds",
+	gpuMemoryPauseEnabled: "gpuMemoryPauseEnabled",
+	gpuMemoryPauseThreshold: "gpuMemoryPauseThreshold",
 	screenshot: "screenshot",
 	screenshotDelay: "screenshotDelay",
 	wallpaperEngineDir: "wallpaperEngineDir",
@@ -133,6 +137,8 @@ export async function loadSettings(): Promise<void> {
 			if (settings.enableGridWarpAnimation === undefined) settings.enableGridWarpAnimation = true;
 			if (settings.performanceMode === undefined) settings.performanceMode = false;
 			if (settings.doubleClickApply === undefined) settings.doubleClickApply = false;
+			if (settings.gpuMemoryPauseEnabled === undefined) settings.gpuMemoryPauseEnabled = false;
+			if (settings.gpuMemoryPauseThreshold === undefined) settings.gpuMemoryPauseThreshold = 80;
 			if (settings.language === undefined) settings.language = 'en';
 
 			settingsStore.set(settings as SettingsState);

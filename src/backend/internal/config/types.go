@@ -46,6 +46,10 @@ type AppConfig struct {
 	FullscreenPauseOnlyActive   bool     `json:"fullscreenPauseOnlyActive"`
 	FullscreenPauseIgnoreAppIds []string `json:"fullscreenPauseIgnoreAppIds,omitempty"`
 
+	// GPU Memory Pause
+	GpuMemoryPauseEnabled   *bool   `json:"gpuMemoryPauseEnabled,omitempty"`
+	GpuMemoryPauseThreshold float64 `json:"gpuMemoryPauseThreshold,omitempty"`
+
 	// Wallpaper Properties
 	Properties          map[string]string            `json:"properties,omitempty"`
 	WallpaperProperties map[string]map[string]string `json:"wallpaperProperties,omitempty"`

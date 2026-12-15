@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 
 	"linux-wallpaperengine-gui/src/backend/internal/config"
 	"linux-wallpaperengine-gui/src/backend/internal/i18n"
@@ -16,20 +17,35 @@ var (
 	onShow             func()
 	onClose            func()
 	onRestartWallpaper func()
+	onTogglePause      func()
 	onQuit             func()
 
 	menuLanguage string
 	menuShow     *systray.MenuItem
 	menuClose    *systray.MenuItem
 	menuRestart  *systray.MenuItem
+	menuPause    *systray.MenuItem
 	menuQuit     *systray.MenuItem
+
+	stateMutex sync.Mutex
+	paused     bool
 )
 
-func RegisterCallbacks(show func(), close func(), restart func(), quit func()) {
+func RegisterCallbacks(show func(), close func(), restart func(), togglePause func(), quit func()) {
 	onShow = show
 	onClose = close
 	onRestartWallpaper = restart
+	onTogglePause = togglePause
 	onQuit = quit
+}
+
+// SetPaused switches the pause item between "Pause" and "Resume". Safe to call
+// before the tray is ready; the label is applied once the menu exists.
+func SetPaused(isPaused bool) {
+	stateMutex.Lock()
+	paused = isPaused
+	stateMutex.Unlock()
+	relabel()
 }
 
 func Run() {
@@ -78,11 +94,14 @@ func onReady() {
 	}
 
 	language := i18n.Resolve(appConfig.Language)
+	stateMutex.Lock()
 	menuLanguage = language
+	stateMutex.Unlock()
 
 	menuShow = systray.AddMenuItem("", "")
 	menuClose = systray.AddMenuItem("", "")
 	menuRestart = systray.AddMenuItem("", "")
+	menuPause = systray.AddMenuItem("", "")
 	systray.AddSeparator()
 	menuQuit = systray.AddMenuItem("", "")
 	relabel()
@@ -101,6 +120,10 @@ func onReady() {
 			case <-menuRestart.ClickedCh:
 				if onRestartWallpaper != nil {
 					onRestartWallpaper()
+				}
+			case <-menuPause.ClickedCh:
+				if onTogglePause != nil {
+					onTogglePause()
 				}
 			case <-menuQuit.ClickedCh:
 				if onQuit != nil {
@@ -121,12 +144,21 @@ func SetLanguage(language string) {
 		logger.Printf("Ignoring unknown tray language: %q", language)
 		return
 	}
+	stateMutex.Lock()
 	menuLanguage = language
+	stateMutex.Unlock()
 	relabel()
 }
 
 func relabel() {
-	text := func(key string) string { return i18n.T(menuLanguage, "tray.menu."+key) }
+	stateMutex.Lock()
+	language := menuLanguage
+	isPaused := paused
+	stateMutex.Unlock()
+	if menuShow == nil {
+		return
+	}
+	text := func(key string) string { return i18n.T(language, "tray.menu."+key) }
 
 	menuShow.SetTitle(text("show"))
 	menuShow.SetTooltip(text("showTooltip"))
@@ -134,6 +166,13 @@ func relabel() {
 	menuClose.SetTooltip(text("hideTooltip"))
 	menuRestart.SetTitle(text("restartWallpaper"))
 	menuRestart.SetTooltip(text("restartWallpaperTooltip"))
+	if isPaused {
+		menuPause.SetTitle(text("resumeWallpaper"))
+		menuPause.SetTooltip(text("resumeWallpaperTooltip"))
+	} else {
+		menuPause.SetTitle(text("pauseWallpaper"))
+		menuPause.SetTooltip(text("pauseWallpaperTooltip"))
+	}
 	menuQuit.SetTitle(text("quit"))
 	menuQuit.SetTooltip(text("quitTooltip"))
 }

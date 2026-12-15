@@ -5,6 +5,7 @@
 	"sectionEngine": "[NYT_RU] General",
 	"sectionAudio": "Звук",
 	"sectionInteraction": "Взаимодействие",
+	"sectionGpuMemory": "[NYT_RU] GPU Memory",
 	"sectionAdvanced": "Дополнительно",
 	"sectionExecutable": "Пути к файлам",
 	"sectionAbout": "О программе",
@@ -99,6 +100,12 @@
 		"disableMouseDesc": "Не передавать обоям движения и щелчки мыши.",
 		"disableParallax": "Отключить параллакс",
 		"disableParallaxDesc": "Отключить смещение изображения вслед за указателем мыши."
+	},
+	"gpuMemory": {
+		"pauseEnabled": "[NYT_RU] Pause on High GPU Memory",
+		"pauseEnabledDesc": "[NYT_RU] While GPU memory (VRAM) use is high, replace the wallpapers with a still image of them and stop the wallpaper engine to free its memory. They start again automatically once there is room.",
+		"threshold": "[NYT_RU] GPU Memory Threshold",
+		"thresholdDesc": "[NYT_RU] VRAM use, in percent, at which wallpapers are paused. They resume after use stays 10 points below it for 10 seconds."
 	},
 	"advanced": {
 		"useNativeWayland": "Использовать Native Wayland",

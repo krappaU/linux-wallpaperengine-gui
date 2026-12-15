@@ -4,6 +4,7 @@
 	import WallpaperEngine from '@/features/settings/components/WallpaperEngine.svelte';
 	import Audio from '@/features/settings/components/Audio.svelte';
 	import Interaction from '@/features/settings/components/Interaction.svelte';
+	import GpuMemory from '@/features/settings/components/GpuMemory.svelte';
 	import Advanced from '@/features/settings/components/Advanced.svelte';
 	import Executable from '@/features/settings/components/Executable.svelte';
 	import About from '@/features/settings/components/About.svelte';
@@ -43,6 +44,13 @@
 			labelKey: 'settings.sectionInteraction',
 			icon: 'mouse',
 			component: Interaction,
+			group: 'engine'
+		},
+		{
+			id: 'gpuMemory',
+			labelKey: 'settings.sectionGpuMemory',
+			icon: 'memory',
+			component: GpuMemory,
 			group: 'engine'
 		},
 		{

@@ -176,6 +176,10 @@ func terminateProcess(command *exec.Cmd) {
 		if err := syscall.Kill(-processGroupID, syscall.SIGTERM); err != nil {
 			logger.Printf("Error killing process group: %v", err)
 		}
+		// A frozen (SIGSTOP) engine only acts on SIGTERM once it is continued.
+		if err := syscall.Kill(-processGroupID, syscall.SIGCONT); err != nil {
+			logger.Printf("Error continuing process group: %v", err)
+		}
 		return
 	}
 	if err := command.Process.Kill(); err != nil {
@@ -261,7 +265,49 @@ func (manager *Manager) KillAll() {
 	}
 	if err := exec.Command("killall", "-e", "linux-wallpaperengine").Run(); err != nil {
 		logger.Printf("killall linux-wallpaperengine failed: %v", err)
+		return
 	}
+	// Engines frozen by a pause only act on SIGTERM once they are continued.
+	if err := exec.Command("killall", "-e", "-CONT", "linux-wallpaperengine").Run(); err != nil {
+		logger.Printf("killall -CONT linux-wallpaperengine failed: %v", err)
+	}
+}
+
+// FreezeAll stops every running wallpaper engine with SIGSTOP. The last frame
+// stays on screen, and the driver can move the engine's GPU memory out to
+// system RAM when something else needs it. The preview window is left alone.
+// Returns the number of engines frozen.
+func (manager *Manager) FreezeAll() int {
+	return manager.signalWallpapers(syscall.SIGSTOP)
+}
+
+// ThawAll continues every engine frozen by FreezeAll. Returns the number of
+// engines signalled.
+func (manager *Manager) ThawAll() int {
+	return manager.signalWallpapers(syscall.SIGCONT)
+}
+
+func (manager *Manager) signalWallpapers(signal syscall.Signal) int {
+	manager.mutex.Lock()
+	defer manager.mutex.Unlock()
+
+	signalled := 0
+	for screen, active := range manager.activeWallpapers {
+		if screen == "__PREVIEW__" || active.Cmd == nil || active.Cmd.Process == nil {
+			continue
+		}
+		processGroupID, err := syscall.Getpgid(active.Cmd.Process.Pid)
+		if err != nil {
+			logger.Printf("Cannot signal wallpaper for %s: %v", screen, err)
+			continue
+		}
+		if err := syscall.Kill(-processGroupID, signal); err != nil {
+			logger.Printf("Error sending %v to wallpaper for %s: %v", signal, screen, err)
+			continue
+		}
+		signalled++
+	}
+	return signalled
 }
 
 func (manager *Manager) UpdatePreview(execPath string, args []string, fullCommand string) {
