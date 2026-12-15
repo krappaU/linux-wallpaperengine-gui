@@ -6,6 +6,10 @@
 		"hideTooltip": "ซ่อนหน้าต่างลงถาดระบบ",
 		"restartWallpaper": "เริ่มวอลเปเปอร์ใหม่",
 		"restartWallpaperTooltip": "เริ่มวอลเปเปอร์ปัจจุบันใหม่",
+		"pauseWallpaper": "[NYT_TH] Pause Wallpapers",
+		"pauseWallpaperTooltip": "[NYT_TH] Stop wallpapers until you resume them (frees GPU memory)",
+		"resumeWallpaper": "[NYT_TH] Resume Wallpapers",
+		"resumeWallpaperTooltip": "[NYT_TH] Start the paused wallpapers again",
 		"quit": "ออก",
 		"quitTooltip": "ออกจากโปรแกรมโดยสมบูรณ์"
 	}

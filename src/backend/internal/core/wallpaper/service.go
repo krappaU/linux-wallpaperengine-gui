@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"linux-wallpaperengine-gui/src/backend/internal/config"
 	"linux-wallpaperengine-gui/src/backend/internal/logger"
@@ -18,6 +19,54 @@ import (
 type Service struct {
 	processManager *process.Manager
 	wallpapers     map[string]WallpaperData
+	isPaused       func() bool
+
+	framesMutex sync.Mutex
+	frames      []Frame
+}
+
+// Frame is a screenshot an engine saves shortly after it starts, used as the
+// still image while wallpapers are paused. A span engine's frame covers all
+// of its Outputs side by side.
+type Frame struct {
+	Path    string
+	Outputs []string
+}
+
+// frameDelay is how many frames an engine renders before saving its
+// screenshot. linux-wallpaperengine caps it at 5.
+const frameDelay = 5
+
+// Frames returns the screenshot paths of the wallpapers last applied.
+func (service *Service) Frames() []Frame {
+	service.framesMutex.Lock()
+	defer service.framesMutex.Unlock()
+	return append([]Frame(nil), service.frames...)
+}
+
+// FramesDir is where engines save the screenshots used while paused.
+func FramesDir() string {
+	cacheDir, err := os.UserCacheDir()
+	if err != nil {
+		cacheDir = os.TempDir()
+	}
+	return filepath.Join(cacheDir, "linux-wallpaperengine-gui", "frames")
+}
+
+// withFrameCapture adds a --screenshot to an engine command, unless the user
+// configured their own screenshot path, which is then used as the frame.
+func withFrameCapture(appConfig config.AppConfig, args []string, cmdStr string, key string, wallpaperID string) ([]string, string, string) {
+	if appConfig.Screenshot != "" {
+		return args, cmdStr, appConfig.Screenshot
+	}
+	framesDir := FramesDir()
+	if err := os.MkdirAll(framesDir, 0o755); err != nil {
+		logger.Printf("Cannot create frames directory: %v", err)
+		return args, cmdStr, ""
+	}
+	path := filepath.Join(framesDir, key+"-"+wallpaperID+".png")
+	extra := []string{"--screenshot", path, "--screenshot-delay", strconv.Itoa(frameDelay)}
+	return append(args, extra...), cmdStr + " " + strings.Join(extra, " "), path
 }
 
 func NewService(processManager *process.Manager) *Service {
@@ -34,7 +83,19 @@ func (service *Service) KillWallpaperByFolderName(folderName string) {
 	service.processManager.KillByFolderName(folderName)
 }
 
+// SetPauseCheck registers a function reporting whether wallpapers are paused
+// (for example to free GPU memory). While it returns true, ApplyWallpapers
+// does not start any engine.
+func (service *Service) SetPauseCheck(isPaused func() bool) {
+	service.isPaused = isPaused
+}
+
 func (service *Service) ApplyWallpapers() error {
+	if service.isPaused != nil && service.isPaused() {
+		logger.Println("Wallpapers are paused; not starting engines")
+		return nil
+	}
+
 	appConfig, err := config.ReadConfig()
 	if err != nil {
 		return err
@@ -60,6 +121,8 @@ func (service *Service) ApplyWallpapers() error {
 		Command string
 	}{}
 
+	var frames []Frame
+
 	if appConfig.SpanMode {
 		var screenNames []string
 		for _, screen := range activeScreens {
@@ -83,6 +146,10 @@ func (service *Service) ApplyWallpapers() error {
 
 		if wallpaperID != "" {
 			execPath, args, cmdStr := service.buildSpanWallpaperCommand(appConfig, screenNames, wallpaperID)
+			args, cmdStr, framePath := withFrameCapture(appConfig, args, cmdStr, "span", wallpaperID)
+			if framePath != "" {
+				frames = append(frames, Frame{Path: framePath, Outputs: screenNames})
+			}
 			desiredWallpapers = append(desiredWallpapers, struct {
 				Screen  string
 				Exec    string
@@ -98,6 +165,10 @@ func (service *Service) ApplyWallpapers() error {
 			}
 
 			execPath, args, cmdStr := service.buildWallpaperCommand(appConfig, screen.Name, wallpaperID)
+			args, cmdStr, framePath := withFrameCapture(appConfig, args, cmdStr, screen.Name, wallpaperID)
+			if framePath != "" {
+				frames = append(frames, Frame{Path: framePath, Outputs: []string{screen.Name}})
+			}
 			desiredWallpapers = append(desiredWallpapers, struct {
 				Screen  string
 				Exec    string
@@ -108,6 +179,10 @@ func (service *Service) ApplyWallpapers() error {
 	}
 
 	service.processManager.UpdateWallpapers(desiredWallpapers)
+
+	service.framesMutex.Lock()
+	service.frames = frames
+	service.framesMutex.Unlock()
 
 	if appConfig.HookEnabled && appConfig.WallpaperChangeCommand != "" {
 		if service.wallpapers == nil {

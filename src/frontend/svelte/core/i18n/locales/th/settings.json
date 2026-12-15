@@ -5,6 +5,7 @@
 	"sectionEngine": "ทั่วไป",
 	"sectionAudio": "เสียง",
 	"sectionInteraction": "การโต้ตอบ",
+	"sectionGpuMemory": "[NYT_TH] GPU Memory",
 	"sectionAdvanced": "ขั้นสูง",
 	"sectionExecutable": "ตำแหน่งไฟล์",
 	"sectionAbout": "เกี่ยวกับ",
@@ -99,6 +100,12 @@
 		"disableMouseDesc": "ไม่ตอบสนองต่อการขยับและการคลิกเมาส์",
 		"disableParallax": "ปิด Parallax",
 		"disableParallaxDesc": "ปิดเอฟเฟกต์ Parallax ที่เคลื่อนตามเมาส์"
+	},
+	"gpuMemory": {
+		"pauseEnabled": "[NYT_TH] Pause on High GPU Memory",
+		"pauseEnabledDesc": "[NYT_TH] While GPU memory (VRAM) use is high, replace the wallpapers with a still image of them and stop the wallpaper engine to free its memory. They start again automatically once there is room.",
+		"threshold": "[NYT_TH] GPU Memory Threshold",
+		"thresholdDesc": "[NYT_TH] VRAM use, in percent, at which wallpapers are paused. They resume after use stays 10 points below it for 10 seconds."
 	},
 	"advanced": {
 		"useNativeWayland": "ใช้ Native Wayland",

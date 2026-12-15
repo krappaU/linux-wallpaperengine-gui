@@ -24,3 +24,15 @@ release
 release
 build
 extracted
+
+# makepkg (PKGBUILD) outputs; srcdir is ./src, so ignore only what it creates
+/pkg/
+/linux-wallpaperengine-gui/
+/src/linux-wallpaperengine-gui/
+/src/go/
+/src/go-build/
+/src/bun-cache/
+/src/bun-install/
+/src/electron-cache/
+*.pkg.tar.zst
+*.pkg.tar.zst.sig

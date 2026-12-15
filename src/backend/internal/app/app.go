@@ -13,12 +13,14 @@ import (
 	"linux-wallpaperengine-gui/src/backend/internal/api/handlers"
 	"linux-wallpaperengine-gui/src/backend/internal/api/models"
 	"linux-wallpaperengine-gui/src/backend/internal/config"
+	"linux-wallpaperengine-gui/src/backend/internal/core/pause"
 	"linux-wallpaperengine-gui/src/backend/internal/core/playlist"
 	"linux-wallpaperengine-gui/src/backend/internal/core/wallpaper"
 	"linux-wallpaperengine-gui/src/backend/internal/logger"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/display"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/engine"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/fullscreen"
+	"linux-wallpaperengine-gui/src/backend/internal/platform/gpumonitor"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/notification"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/process"
 	"linux-wallpaperengine-gui/src/backend/internal/ui/electron"
@@ -31,12 +33,16 @@ type App struct {
 	processManager   *process.Manager
 	wallpaperService *wallpaper.Service
 	playlistService  *playlist.Service
+	pauseService     *pause.Service
+	gpuMonitor       *gpumonitor.Monitor
 }
 
 func NewApp(options Options) *App {
 	processManager := process.NewManager()
 	wallpaperService := wallpaper.NewService(processManager)
 	playlistService := playlist.NewService(wallpaperService)
+	pauseService := pause.NewService(processManager, wallpaperService.Frames)
+	wallpaperService.SetPauseCheck(pauseService.IsPaused)
 
 	return &App{
 		socketPath:       filepath.Join(os.TempDir(), "linux-wallpaperengine-gui.sock"),
@@ -44,6 +50,8 @@ func NewApp(options Options) *App {
 		processManager:   processManager,
 		wallpaperService: wallpaperService,
 		playlistService:  playlistService,
+		pauseService:     pauseService,
+		gpuMonitor:       gpumonitor.NewMonitor(pauseService),
 	}
 }
 
@@ -73,6 +81,7 @@ func (application *App) Run() {
 	// Start components
 	application.setupDisplayWatcher()
 	application.setupFullscreenDetector()
+	application.setupGPUMonitor()
 	application.applyInitialWallpapers()
 	application.setupTray()
 	application.handleSignals()
@@ -135,6 +144,31 @@ func (application *App) setupFullscreenDetector() {
 	})
 }
 
+func (application *App) setupGPUMonitor() {
+	application.pauseService.SetOnPaused(func(state pause.State) {
+		logger.Println("Wallpapers paused, broadcasting event")
+		tray.SetPaused(true)
+		api.BroadcastEvent("wallpapers-paused", map[string]interface{}{
+			"reason":   state.Reason,
+			"pausedAt": state.PausedAt,
+		})
+	})
+
+	application.pauseService.SetOnResumed(func() {
+		// Starts the engines stopped by the pause (or any that exited while
+		// frozen) and applies config changes made while paused.
+		logger.Println("Wallpapers resumed, re-applying wallpapers")
+		tray.SetPaused(false)
+		api.BroadcastEvent("wallpapers-resumed", nil)
+		if err := application.wallpaperService.ApplyWallpapers(); err != nil {
+			logger.Printf("Failed to re-apply wallpapers after resume: %v", err)
+			notification.Error("Wallpaper Engine Error", "Failed to resume wallpapers: "+err.Error())
+		}
+	})
+
+	application.gpuMonitor.Start()
+}
+
 func (application *App) applyInitialWallpapers() {
 	go func() {
 		if err := application.wallpaperService.ApplyWallpapers(); err != nil {
@@ -179,6 +213,19 @@ func (application *App) setupTray() {
 				logger.Printf("Failed to apply wallpapers on restart: %v", err)
 			}
 		},
+		func() { // Pause/resume callback
+			if application.pauseService.IsPaused() {
+				logger.Println("Resuming wallpapers from tray...")
+				if err := application.pauseService.Resume(); err != nil {
+					logger.Printf("Failed to resume wallpapers: %v", err)
+				}
+				return
+			}
+			logger.Println("Pausing wallpapers from tray...")
+			if err := application.pauseService.Pause(pause.ReasonManual); err != nil {
+				logger.Printf("Failed to pause wallpapers: %v", err)
+			}
+		},
 		func() { // Quit callback
 			application.Cleanup()
 			os.Exit(0)
@@ -199,6 +246,8 @@ func (application *App) handleSignals() {
 
 func (application *App) Cleanup() {
 	logger.Println("Performing cleanup...")
+	application.gpuMonitor.Stop()
+	application.pauseService.Shutdown()
 	application.processManager.KillAll()
 	fullscreen.StopDetector()
 	electron.Stop()
