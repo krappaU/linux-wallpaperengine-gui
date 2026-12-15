@@ -16,6 +16,11 @@ depends=(
     'libxss'
     'alsa-lib'
     'libayatana-appindicator'
+    'xorg-xrandr'
+)
+
+optdepends=(
+    'awww: show a still image of the wallpaper while it is paused (otherwise the engine is frozen)'
 )
 
 makedepends=(
