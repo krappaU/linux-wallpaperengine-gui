@@ -28,8 +28,10 @@ makedepends=(
 provides=("$_pkgname")
 conflicts=("$_pkgname" "${_pkgname}-bin")
 
-source=("git+${url}.git")
-sha256sums=('SKIP')
+# Built from the local working tree next to this PKGBUILD (uncommitted changes
+# included), not from a fresh clone. Files git ignores are not copied.
+source=()
+sha256sums=()
 
 _setup_go_env() {
     local _golang_workspace_path="$srcdir/go"
@@ -53,14 +55,23 @@ _setup_go_env() {
 }
 
 pkgver() {
-    cd "$srcdir/$_pkgname"
-
     printf "r%s.%s" \
-        "$(git rev-list --count HEAD)" \
-        "$(git rev-parse --short HEAD)"
+        "$(git -C "$startdir" rev-list --count HEAD)" \
+        "$(git -C "$startdir" rev-parse --short HEAD)"
 }
 
 prepare() {
+    # Fresh copy of the tracked and untracked-but-not-ignored files, so files
+    # deleted in the working tree do not linger from an earlier build.
+    rm -rf "$srcdir/$_pkgname"
+    mkdir -p "$srcdir/$_pkgname"
+    git -C "$startdir" ls-files -z --cached --others --exclude-standard \
+        | (cd "$startdir" && while IFS= read -r -d '' _file; do
+              [[ -e "$_file" || -L "$_file" ]] && printf '%s\0' "$_file"
+          done) \
+        | tar -C "$startdir" --null -T - -cf - \
+        | tar -C "$srcdir/$_pkgname" -xf -
+
     cd "$srcdir/$_pkgname"
 
     mkdir -p \

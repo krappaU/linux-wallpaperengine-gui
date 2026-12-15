@@ -52,6 +52,12 @@
     ],
     "exclude": 
     [
-        "node_modules"
+        "node_modules",
+        "src/linux-wallpaperengine-gui",
+        "src/go",
+        "src/go-build",
+        "src/bun-cache",
+        "src/bun-install",
+        "src/electron-cache"
     ]
 }
