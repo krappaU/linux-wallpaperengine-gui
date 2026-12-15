@@ -25,6 +25,8 @@
 		position: relative;
 		display: inline-block;
 		width: 44px;
+		/* SettingItem sets width: auto on its controls; keep the switch whole */
+		min-width: 44px;
 		height: 24px;
 		flex-shrink: 0;
 
