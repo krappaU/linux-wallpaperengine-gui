@@ -12,7 +12,9 @@
 			"resumeWallpaper": "Resume Wallpapers",
 			"resumeWallpaperTooltip": "Start the paused wallpapers again",
 			"quit": "Quit",
-			"quitTooltip": "Exit completely"
+			"quitTooltip": "Exit completely",
+			"problems": "Problems found",
+			"ok": "OK"
 		}
 	}
 }

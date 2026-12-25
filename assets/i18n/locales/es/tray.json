@@ -1,0 +1,18 @@
+{
+	"menu": {
+		"show": "Mostrar",
+		"showTooltip": "Abrir la ventana de la aplicación",
+		"hide": "Ocultar",
+		"hideTooltip": "Ocultar la ventana en la bandeja del sistema",
+		"restartWallpaper": "Reiniciar fondo",
+		"restartWallpaperTooltip": "Reiniciar los fondos actuales",
+		"pauseWallpaper": "[NYT_ES] Pause Wallpapers",
+		"pauseWallpaperTooltip": "[NYT_ES] Stop wallpapers until you resume them (frees GPU memory)",
+		"resumeWallpaper": "[NYT_ES] Resume Wallpapers",
+		"resumeWallpaperTooltip": "[NYT_ES] Start the paused wallpapers again",
+		"quit": "Salir",
+		"quitTooltip": "Cerrar la aplicación por completo",
+		"problems": "[NYT_ES] Problems found",
+		"ok": "[NYT_ES] OK"
+	}
+}

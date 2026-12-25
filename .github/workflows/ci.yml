@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+    # Everything the checks read. Add new source folders here.
+    paths: &check_paths
+      - 'src/**'
+      - 'assets/**'
+      - 'utils/**'
+      - 'xmake/**'
+      - 'xmake.lua'
+      - 'VERSION'
+      - '.clang-format'
+      - '.github/workflows/ci.yml'
+      - 'packaging/shared/ci/install-build-deps.sh'
+  pull_request:
+    branches:
+      - dev
+    paths: *check_paths
+  workflow_dispatch:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Go checks
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          cache-dependency-path: src/backend/go.sum
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: '3.1.3'
+          actions-cache-folder: '.xmake-cache'
+          build-cache: true
+          build-cache-key: ci-backend
+
+      - name: Install tray build libraries
+        run: packaging/shared/ci/install-build-deps.sh backend
+
+      - name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+
+      - name: Run backend checks
+        run: xmake checks --backend
+
+  qt_tests:
+    name: C++/QML tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The build tools check asks for Go even for the Qt checks.
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          cache-dependency-path: src/backend/go.sum
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: '3.1.3'
+          actions-cache-folder: '.xmake-cache'
+          build-cache: true
+          build-cache-key: ci-qt-tests
+
+      - name: Install Qt 6
+        run: packaging/shared/ci/install-build-deps.sh qt
+
+      - name: Run Qt checks
+        run: xmake checks --qt

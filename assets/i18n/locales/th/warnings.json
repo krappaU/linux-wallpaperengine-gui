@@ -1,0 +1,24 @@
+{
+	"path": {
+		"workshopTitle": "ไม่พบตำแหน่ง Steam Workshop",
+		"workshopDesc": "แอปไม่พบเนื้อหา Wallpaper Engine จาก Steam Workshop โปรดตรวจสอบตำแหน่งค้นหา Steam ในการตั้งค่า",
+		"workshopAction": "ตั้งค่าตำแหน่งค้นหา",
+		"assetsTitle": "ไม่พบ Assets ของ Wallpaper Engine",
+		"assetsDesc": "ไม่สามารถตรวจหา Assets เสริมของวอลเปเปอร์บางรายการ เช่น เอฟเฟกต์หรือเชดเดอร์ ได้อัตโนมัติ วอลเปเปอร์บางรายการอาจแสดงผลไม่ถูกต้อง",
+		"assetsAction": "แก้ไขตำแหน่ง Assets",
+		"weConfigTitle": "ไม่พบ Config ของ Wallpaper Engine",
+		"weConfigDesc": "ไม่พบการตั้งค่า Wallpaper Engine โปรดเปิด Wallpaper Engine อย่างน้อยหนึ่งครั้งเพื่อเริ่มต้นการตั้งค่า",
+		"weConfigAction": "เปิด Steam"
+	},
+	"engine": {
+		"title": "[NYT_TH] linux-wallpaperengine not found",
+		"desc": "[NYT_TH] This app needs it to draw wallpapers. Install one of these, then start the app again.",
+		"azpepoze": "[NYT_TH] AzPepoze's version",
+		"azpepozeDesc": "[NYT_TH] By the same dev as this app. Newer, still missing some features.",
+		"almamu": "[NYT_TH] Almamu's version",
+		"almamuDesc": "[NYT_TH] The original.",
+		"openGithub": "[NYT_TH] Open GitHub",
+		"haveIt": "[NYT_TH] Already have it?",
+		"openSettings": "[NYT_TH] Open Settings"
+	}
+}

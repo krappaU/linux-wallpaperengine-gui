@@ -1,0 +1,70 @@
+name: Release rpm
+
+on:
+  workflow_call:
+
+jobs:
+  rpm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    container:
+      image: fedora:latest
+    # The container runs as root, which xmake refuses without this.
+    env:
+      XMAKE_ROOT: y
+
+    steps:
+      - name: Install git
+        run: dnf install -y git
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The checkout belongs to another user than the container's root, which git refuses.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Install build tools and Qt 6
+        run: packaging/shared/ci/install-build-deps.sh rpm
+
+      # Fedora's golang can be older than go.mod needs.
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 'stable'
+          cache: true
+          cache-dependency-path: src/backend/go.sum
+
+      - name: Setup xmake
+        uses: xmake-io/github-action-setup-xmake@v1
+        with:
+          xmake-version: '3.1.3'
+          actions-cache-folder: '.xmake-cache'
+          build-cache: true
+          build-cache-key: release-rpm
+
+      - name: Set version
+        env:
+          VERSION_MODE: ${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'main' }}
+        run: |
+          bash utils/set-version.sh --mode="${VERSION_MODE}"
+          echo "LWPE_GUI_VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
+
+      - name: Install nfpm
+        run: |
+          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+
+      - name: Build the app
+        run: packaging/shared/ci/build-app.sh
+
+      - name: Package rpm
+        run: |
+          bash packaging/rpm/build.sh
+
+      - name: Upload rpm
+        uses: actions/upload-artifact@v7
+        with:
+          name: rpm
+          path: dist/*.rpm

@@ -12,7 +12,9 @@
 			"resumeWallpaper": "[NYT_RU] Resume Wallpapers",
 			"resumeWallpaperTooltip": "[NYT_RU] Start the paused wallpapers again",
 			"quit": "Выход",
-			"quitTooltip": "Полностью закрыть программу"
+			"quitTooltip": "Полностью закрыть программу",
+			"problems": "[NYT_RU] Problems found",
+			"ok": "[NYT_RU] OK"
 		}
 	}
 }

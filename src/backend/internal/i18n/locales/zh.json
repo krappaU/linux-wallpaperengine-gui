@@ -12,7 +12,9 @@
 			"resumeWallpaper": "[NYT_ZH] Resume Wallpapers",
 			"resumeWallpaperTooltip": "[NYT_ZH] Start the paused wallpapers again",
 			"quit": "[NYT_ZH] Quit",
-			"quitTooltip": "[NYT_ZH] Exit completely"
+			"quitTooltip": "[NYT_ZH] Exit completely",
+			"problems": "[NYT_ZH] Problems found",
+			"ok": "[NYT_ZH] OK"
 		}
 	}
 }

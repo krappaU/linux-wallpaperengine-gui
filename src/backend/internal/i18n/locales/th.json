@@ -12,7 +12,9 @@
 			"resumeWallpaper": "[NYT_TH] Resume Wallpapers",
 			"resumeWallpaperTooltip": "[NYT_TH] Start the paused wallpapers again",
 			"quit": "ออก",
-			"quitTooltip": "ออกจากโปรแกรมโดยสมบูรณ์"
+			"quitTooltip": "ออกจากโปรแกรมโดยสมบูรณ์",
+			"problems": "[NYT_TH] Problems found",
+			"ok": "[NYT_TH] OK"
 		}
 	}
 }

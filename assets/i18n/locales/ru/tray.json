@@ -1,0 +1,18 @@
+{
+	"menu": {
+		"show": "Показать",
+		"showTooltip": "Открыть окно программы",
+		"hide": "Скрыть",
+		"hideTooltip": "Свернуть окно в системный лоток",
+		"restartWallpaper": "Перезапустить обои",
+		"restartWallpaperTooltip": "Перезапустить текущие обои",
+		"pauseWallpaper": "[NYT_RU] Pause Wallpapers",
+		"pauseWallpaperTooltip": "[NYT_RU] Stop wallpapers until you resume them (frees GPU memory)",
+		"resumeWallpaper": "[NYT_RU] Resume Wallpapers",
+		"resumeWallpaperTooltip": "[NYT_RU] Start the paused wallpapers again",
+		"quit": "Выход",
+		"quitTooltip": "Полностью закрыть программу",
+		"problems": "[NYT_RU] Problems found",
+		"ok": "[NYT_RU] OK"
+	}
+}

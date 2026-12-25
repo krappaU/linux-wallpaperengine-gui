@@ -18,6 +18,8 @@ const handoffWindow = 1500 * time.Millisecond
 type ActiveWallpaper struct {
 	Cmd     *exec.Cmd
 	Command string
+	// SupportsHandoff is true when the process was started while live handoff was on.
+	SupportsHandoff bool
 }
 
 type Manager struct {
@@ -81,7 +83,7 @@ func (manager *Manager) UpdateWallpapers(desiredWallpapers []struct {
 				continue
 			}
 
-			if manager.controlSocketHandoff {
+			if manager.controlSocketHandoff && active.SupportsHandoff {
 				logger.Printf("Handing off wallpaper for %s...", desiredWallpaper.Screen)
 				if manager.handoffWallpaper(desiredWallpaper.Screen, active, desiredWallpaper.Exec, desiredWallpaper.Args, desiredWallpaper.Command) {
 					continue
@@ -119,7 +121,8 @@ func (manager *Manager) watchHandoffCandidate(screen string, owner *ActiveWallpa
 	}()
 
 	select {
-	case <-exited:
+	case err := <-exited:
+		_ = err
 		manager.mutex.Lock()
 		if current, exists := manager.activeWallpapers[screen]; exists && current == owner {
 			current.Command = fullCommand
@@ -134,18 +137,22 @@ func (manager *Manager) watchHandoffCandidate(screen string, owner *ActiveWallpa
 			// Owner changed mid-handoff; this candidate is stale.
 			manager.mutex.Unlock()
 			terminateProcess(candidate)
-			<-exited
+			if waitErr := <-exited; waitErr != nil {
+				logger.Printf("Stale handoff candidate exited with error: %v", waitErr)
+			}
 			logger.Printf("Discarded stale handoff candidate for %s", screen)
 			return
 		}
 
 		delete(manager.activeWallpapers, screen)
-		manager.activeWallpapers[screen] = &ActiveWallpaper{Cmd: candidate, Command: fullCommand}
+		manager.activeWallpapers[screen] = &ActiveWallpaper{Cmd: candidate, Command: fullCommand, SupportsHandoff: true}
 		manager.mutex.Unlock()
 		logger.Printf("Handoff candidate for %s is still running; promoted it to owner", screen)
 
 		// Untrack the promoted candidate once it exits.
-		<-exited
+		if waitErr := <-exited; waitErr != nil {
+			logger.Printf("Promoted handoff candidate exited with error: %v", waitErr)
+		}
 		manager.mutex.Lock()
 		if tracked, ok := manager.activeWallpapers[screen]; ok && tracked.Cmd == candidate {
 			delete(manager.activeWallpapers, screen)
@@ -207,8 +214,9 @@ func (manager *Manager) spawnWallpaper(screen string, execPath string, args []st
 	}
 
 	manager.activeWallpapers[screen] = &ActiveWallpaper{
-		Cmd:     command,
-		Command: fullCommand,
+		Cmd:             command,
+		Command:         fullCommand,
+		SupportsHandoff: manager.controlSocketHandoff,
 	}
 
 	go func() {
@@ -263,8 +271,12 @@ func (manager *Manager) KillAll() {
 	for screen := range manager.activeWallpapers {
 		manager.killWallpaperInternal(screen)
 	}
-	if err := exec.Command("killall", "-e", "linux-wallpaperengine").Run(); err != nil {
+	stopped, err := StopEngines()
+	if err != nil {
 		logger.Printf("killall linux-wallpaperengine failed: %v", err)
+		return
+	}
+	if !stopped {
 		return
 	}
 	// Engines frozen by a pause only act on SIGTERM once they are continued.

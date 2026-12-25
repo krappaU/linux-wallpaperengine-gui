@@ -15,15 +15,19 @@ import (
 	"linux-wallpaperengine-gui/src/backend/internal/config"
 	"linux-wallpaperengine-gui/src/backend/internal/core/pause"
 	"linux-wallpaperengine-gui/src/backend/internal/core/playlist"
+	"linux-wallpaperengine-gui/src/backend/internal/core/settings"
 	"linux-wallpaperengine-gui/src/backend/internal/core/wallpaper"
+	"linux-wallpaperengine-gui/src/backend/internal/i18n"
 	"linux-wallpaperengine-gui/src/backend/internal/logger"
+	"linux-wallpaperengine-gui/src/backend/internal/platform/dialog"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/display"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/engine"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/fullscreen"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/gpumonitor"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/notification"
 	"linux-wallpaperengine-gui/src/backend/internal/platform/process"
-	"linux-wallpaperengine-gui/src/backend/internal/ui/electron"
+	"linux-wallpaperengine-gui/src/backend/internal/platform/requirements"
+	"linux-wallpaperengine-gui/src/backend/internal/ui/launcher"
 	"linux-wallpaperengine-gui/src/backend/internal/ui/tray"
 )
 
@@ -35,6 +39,7 @@ type App struct {
 	playlistService  *playlist.Service
 	pauseService     *pause.Service
 	gpuMonitor       *gpumonitor.Monitor
+	settingsService  *settings.Service
 }
 
 func NewApp(options Options) *App {
@@ -43,6 +48,7 @@ func NewApp(options Options) *App {
 	playlistService := playlist.NewService(wallpaperService)
 	pauseService := pause.NewService(processManager, wallpaperService.Frames)
 	wallpaperService.SetPauseCheck(pauseService.IsPaused)
+	settingsService := settings.NewService(settings.DefaultDeps(wallpaperService.ApplyWallpapers))
 
 	return &App{
 		socketPath:       filepath.Join(os.TempDir(), "linux-wallpaperengine-gui.sock"),
@@ -52,12 +58,18 @@ func NewApp(options Options) *App {
 		playlistService:  playlistService,
 		pauseService:     pauseService,
 		gpuMonitor:       gpumonitor.NewMonitor(pauseService),
+		settingsService:  settingsService,
 	}
 }
 
 func (application *App) Run() {
+	if application.options.Quit {
+		application.quitRunningInstance()
+		return
+	}
+
 	// Detect and log Wayland session
-	if electron.IsWaylandSession() {
+	if launcher.IsWaylandSession() {
 		logger.Println("⚠️  Wayland session detected")
 	}
 
@@ -77,6 +89,7 @@ func (application *App) Run() {
 	} else {
 		engine.Detect(engine.ResolveExecutable(appConfig.CustomExecutableLocation))
 	}
+	application.checkStartupRequirements()
 
 	// Start components
 	application.setupDisplayWatcher()
@@ -87,18 +100,75 @@ func (application *App) Run() {
 	application.handleSignals()
 
 	// Start socket server
-	apiHandler := handlers.NewHandler(application.wallpaperService, application.playlistService, application.Cleanup)
+	apiHandler := handlers.NewHandler(
+		application.wallpaperService,
+		application.playlistService,
+		application.settingsService,
+		application.Cleanup,
+	)
 	go api.StartServer(application.socketPath, apiHandler)
+
+	launcher.SetShowWindow(func() { api.BroadcastEvent("show-window", nil) })
 
 	// Start UI if not minimized
 	if !application.options.Minimized {
-		go electron.Start()
+		go launcher.Start()
 	} else {
 		logger.Println("Starting in minimized mode")
 	}
 
 	// Run tray loop (blocking)
 	tray.Run()
+}
+
+// checkStartupRequirements logs each missing or wrong requirement. It shows one
+// system dialog listing them all only when the Qt window cannot start, since the
+// window shows the problems itself otherwise. The dialog runs in a goroutine and
+// never blocks startup.
+func (application *App) checkStartupRequirements() {
+	appConfig, err := config.ReadConfig()
+	if err != nil {
+		logger.Printf("Startup checks skipped, config unreadable: %v", err)
+		return
+	}
+	input := requirements.Input{
+		CustomExecutable: appConfig.CustomExecutableLocation,
+		Workshop:         config.WorkshopPath,
+		WallpaperEngine:  config.WallpaperEnginePath,
+	}
+	problems := requirements.NewChecker(requirements.DefaultDeps()).Check(input)
+	for _, problem := range problems {
+		logger.Printf("Startup check: %s", problem.Message)
+		if problem.Hint != "" {
+			logger.Printf("Startup check hint: %s", problem.Hint)
+		}
+	}
+	blocker := launcher.StartBlocker()
+	if blocker == "" {
+		return
+	}
+	logger.Printf("Startup check: %s", blocker)
+	if !hasQtProblem(problems) {
+		windowProblem := requirements.Problem{Kind: requirements.KindQt, Message: blocker}
+		problems = append([]requirements.Problem{windowProblem}, problems...)
+	}
+	language := i18n.Resolve(appConfig.Language)
+	title := i18n.T(language, "tray.menu.problems")
+	okLabel := i18n.T(language, "tray.menu.ok")
+	go func() {
+		if _, err := dialog.ShowProblems(problems, title, okLabel); err != nil {
+			logger.Printf("Failed to show problems dialog: %v", err)
+		}
+	}()
+}
+
+func hasQtProblem(problems []requirements.Problem) bool {
+	for _, problem := range problems {
+		if problem.Kind == requirements.KindQt {
+			return true
+		}
+	}
+	return false
 }
 
 func (application *App) handleSingleInstance() bool {
@@ -183,11 +253,9 @@ func (application *App) applyInitialWallpapers() {
 			return
 		}
 
-		for _, screen := range appConfig.Screens {
-			if screen.Playlist != "" {
-				if err := application.playlistService.StartPlaylistCycle(screen.Name); err != nil {
-					logger.Printf("Failed to start playlist cycle for screen %s: %v", screen.Name, err)
-				}
+		for _, screenName := range playlist.ScreensToResume(appConfig) {
+			if err := application.playlistService.StartPlaylistCycle(screenName); err != nil {
+				logger.Printf("Failed to start playlist cycle for screen %s: %v", screenName, err)
 			}
 		}
 	}()
@@ -196,14 +264,12 @@ func (application *App) applyInitialWallpapers() {
 func (application *App) setupTray() {
 	tray.RegisterCallbacks(
 		func() { // Open callback
-			if !electron.IsRunning() {
-				go electron.Start()
-			}
+			go launcher.Open("")
 		},
 		func() { // Close callback
-			if electron.IsRunning() {
+			if launcher.IsRunning() {
 				logger.Println("Closing UI to tray...")
-				electron.Stop()
+				launcher.Stop()
 			}
 		},
 		func() { // Restart wallpaper callback
@@ -250,7 +316,7 @@ func (application *App) Cleanup() {
 	application.pauseService.Shutdown()
 	application.processManager.KillAll()
 	fullscreen.StopDetector()
-	electron.Stop()
+	launcher.Stop()
 	if _, err := os.Stat(application.socketPath); err == nil {
 		if err := os.Remove(application.socketPath); err != nil {
 			logger.Printf("Error removing socket file during cleanup: %v", err)
