@@ -1,6 +1,6 @@
 # Maintainer: AzPepoze <azpepoze@gmail.com>
 
-pkgname=linux-wallpaperengine-gui-git
+pkgname=linux-wallpaperengine-gui-krappau-git
 _pkgname=linux-wallpaperengine-gui
 pkgver=r1.0000000
 pkgrel=1
@@ -30,8 +30,10 @@ makedepends=(
     'python'
 )
 
+# Installs to the same paths as the original packages, so only one of them can
+# be installed at a time.
 provides=("$_pkgname")
-conflicts=("$_pkgname" "${_pkgname}-bin")
+conflicts=("$_pkgname" "${_pkgname}-git" "${_pkgname}-bin")
 
 # Built from the local working tree next to this PKGBUILD (uncommitted changes
 # included), not from a fresh clone. Files git ignores are not copied.
